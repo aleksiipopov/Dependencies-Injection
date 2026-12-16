@@ -1,38 +1,36 @@
 import { createIoCContainer } from './ioc';
-import type { Users } from './services/users';
-import type { ApiConfig, User } from './types';
 
-declare global {
-  interface Window {
-    __CONFIG__?: { api: ApiConfig };
-  }
-}
+import type { User } from './types';
 
-const renderUsers = async (users: User[]) => {
+const ioc = createIoCContainer();
+
+const renderUsers = async () => {
+  const usersService = ioc.resolve('users');
+  const users: User[] = await usersService.getUsers();
+
   const listNode = document.getElementById('users-list');
 
   users.forEach((user: User) => {
     const listItemNode = document.createElement('li');
 
     listItemNode.innerHTML = user.name;
-    listNode.appendChild(listItemNode);
+    listNode && listNode.appendChild(listItemNode);
   });
 };
 
 const app = () => {
-  const clientConfig = window.__CONFIG__;
-  delete window.__CONFIG__;
+  const config = (window as any).__CONFIG__;
+  delete (window as any).__CONFIG__;
 
-  if (!clientConfig) {
-    throw new Error('Client configuration is missing.');
-  }
+  ioc.register('config', config.api);
 
-  const ioc = createIoCContainer(clientConfig.api);
-  const logger = ioc.resolve('logger');
-  const usersService: Users = ioc.resolve('users');
-
-  logger.info('Page is loaded.');
-  usersService.getUsers().then(renderUsers);
+  renderUsers();
 };
 
-window.onload = app;
+window.onload = (event: Event) => {
+  const logger = ioc.resolve('logger');
+
+  logger.info('Page is loaded.');
+
+  app();
+};
